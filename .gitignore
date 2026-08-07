@@ -1,0 +1,81 @@
+# ── Secrets & local config ──────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+.cursor/mcp.json
+
+# ── Ingestion cache (git clones + commit SHAs) ──────────────────────────────
+.ingest-cache/
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-log.txt
+pip-delete-this-directory.txt
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# Type checkers & linters
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+.pytype/
+.pyre/
+
+# ── IDE & editor ────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── OS files ────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs ────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Docker (local overrides only) ───────────────────────────────────────────
+docker-compose.override.yml
+
+# ── ML model caches (downloaded on first ingest) ────────────────────────────
+.cache/
+models/
+sentence_transformers/
+
+# ── Solr / local data volumes ───────────────────────────────────────────────
+solr_data/
+
+# ── Jupyter ─────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── Lock files (optional — uncomment if you add uv/poetry later) ────────────
+# uv.lock

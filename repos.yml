@@ -1,0 +1,6 @@
+# Repositories to ingest. Each entry becomes a module (service name).
+repos:
+  - url: https://github.com/spring-projects/spring-petclinic
+    branch: main
+    name: petclinic
+    # subpath: spring-petclinic-rest  # optional: only index this subdirectory

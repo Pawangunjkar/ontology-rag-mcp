@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schema name="ontology-rag" version="1.7">
+  <uniqueKey>id</uniqueKey>
+  <fieldType name="string" class="solr.StrField"/>
+  <fieldType name="text_general" class="solr.TextField">
+    <analyzer>
+      <tokenizer class="solr.StandardTokenizerFactory"/>
+      <filter class="solr.LowerCaseFilterFactory"/>
+    </analyzer>
+  </fieldType>
+  <fieldType name="pint" class="solr.IntPointField"/>
+  <fieldType name="plong" class="solr.LongPointField"/>
+  <fieldType name="knn_vector" class="solr.DenseVectorField" vectorDimension="384" similarityFunction="cosine"/>
+  <field name="id" type="string" indexed="true" stored="true" required="true"/>
+  <field name="chunkType" type="string" indexed="true" stored="true"/>
+  <field name="text" type="text_general" indexed="true" stored="true"/>
+  <field name="summary" type="text_general" indexed="true" stored="true"/>
+  <field name="className" type="string" indexed="true" stored="true"/>
+  <field name="fullyQualifiedName" type="string" indexed="true" stored="true"/>
+  <field name="packageName" type="string" indexed="true" stored="true"/>
+  <field name="module" type="string" indexed="true" stored="true"/>
+  <field name="filePath" type="string" indexed="true" stored="true"/>
+  <field name="startLine" type="pint" indexed="true" stored="true"/>
+  <field name="endLine" type="pint" indexed="true" stored="true"/>
+  <field name="language" type="string" indexed="true" stored="true"/>
+  <field name="annotations" type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="httpMethod" type="string" indexed="true" stored="true"/>
+  <field name="route" type="string" indexed="true" stored="true"/>
+  <field name="callsOut" type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="calledBy" type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="flowName" type="string" indexed="true" stored="true"/>
+  <field name="dependsOn" type="string" indexed="true" stored="true" multiValued="true"/>
+  <field name="commitSha" type="string" indexed="true" stored="true"/>
+  <field name="repoUrl" type="string" indexed="true" stored="true"/>
+  <field name="embedding" type="knn_vector" indexed="true" stored="true"/>
+  <field name="_version_" type="plong" indexed="false" stored="false"/>
+</schema>
