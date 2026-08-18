@@ -35,6 +35,8 @@ SCHEMA_FIELDS = [
     {"name": "dependsOn", "type": "strings", "indexed": True, "stored": True, "multiValued": True},
     {"name": "commitSha", "type": "string", "indexed": True, "stored": True},
     {"name": "repoUrl", "type": "string", "indexed": True, "stored": True},
+    {"name": "sourceHitId", "type": "string", "indexed": True, "stored": True},
+    {"name": "originalQuestion", "type": "text_general", "indexed": True, "stored": True},
     {"name": "_version_", "type": "plong", "indexed": False, "stored": False},
 ]
 
@@ -259,6 +261,10 @@ class SolrClient:
         self.create_collection(raw, with_vectors=False)
         self.create_collection(serving, with_vectors=True)
         return raw, serving
+
+    def ensure_schema(self, collection: str, with_vectors: bool = False) -> None:
+        """Add missing fields (safe to call on existing collections)."""
+        self._ensure_schema(collection, with_vectors=with_vectors)
 
     def copy_raw_to_serving(self, doc_ids: list[str] | None = None) -> list[dict[str, Any]]:
         """Fetch docs from raw collection for embedding pipeline."""

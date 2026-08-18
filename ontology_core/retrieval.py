@@ -37,6 +37,8 @@ def reciprocal_rank_fusion(
 
 
 def _is_trivial(doc: dict) -> bool:
+    if doc.get("chunkType") == "correction":
+        return False
     text = (doc.get("text") or "").lower()
     name = (doc.get("className") or "").lower()
     trivial_names = ("getter", "setter", "tostring", "hashcode", "equals")
@@ -76,7 +78,8 @@ def _build_context_block(hits: list[SearchHit]) -> str:
             if cite.start_line:
                 loc += f":{cite.start_line}"
             loc += "]"
-        parts.append(f"--- Result {i}{loc} ---\n{hit.summary or hit.text[:500]}")
+        prefix = "CORRECTION — " if hit.chunk_type == "correction" else ""
+        parts.append(f"--- Result {i}{loc} ---\n{prefix}{hit.summary or hit.text[:500]}")
     return "\n\n".join(parts)
 
 
@@ -105,6 +108,7 @@ class Retriever:
         bm25 = self.solr.bm25_search(self.collection, query, rows=fetch_k, boost_fields=boost)
 
         knn: list[tuple[dict, float]] = []
+        vector: list[float] = []
         if mode in ("hybrid", "semantic"):
             vector = self.embedder.embed_one(query)
             if any(v != 0.0 for v in vector):
@@ -148,6 +152,14 @@ class Retriever:
                 candidates = [(d.get("text", ""), d) for d, _ in fused[:fetch_k]]
                 reranked = self.embedder.rerank(query, candidates, top_k=k)
                 fused = [(doc, score) for doc, score in reranked]
+
+        # Prefer verified user corrections when they match this question
+        fused = self._inject_corrections(
+            query,
+            vector or self.embedder.embed_one(query),
+            fused,
+            k,
+        )
 
         hits = [SearchHit.from_solr_doc(doc, score) for doc, score in fused[:k]]
         return SearchResult(
@@ -197,6 +209,36 @@ class Retriever:
                 seen.add(docs[0].get("id"))
 
         return (fused + extra)[: k + 3]
+
+    def _inject_corrections(
+        self,
+        query: str,
+        vector: list[float],
+        fused: list[tuple[dict, float]],
+        k: int,
+    ) -> list[tuple[dict, float]]:
+        fq = "chunkType:correction"
+        matches: list[tuple[dict, float]] = []
+        knn = self.solr.knn_search(self.collection, vector, k=5, fq=fq) if any(v != 0.0 for v in vector) else []
+        bm25 = self.solr.bm25_search(
+            self.collection,
+            query,
+            rows=5,
+            fq=fq,
+            boost_fields="originalQuestion^6 summary^4 text^2",
+        )
+        seen: set[str] = set()
+        for doc, score in knn + bm25:
+            doc_id = doc.get("id", "")
+            if not doc_id or doc_id in seen:
+                continue
+            seen.add(doc_id)
+            # Boost so corrections outrank ordinary code chunks
+            matches.append((doc, score + 10.0))
+        if not matches:
+            return fused
+        remaining = [(d, s) for d, s in fused if d.get("id") not in seen]
+        return (matches + remaining)[:k]
 
     def find_endpoints(
         self,

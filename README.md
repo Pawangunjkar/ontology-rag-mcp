@@ -74,7 +74,7 @@ The whole point: any MCP client can ask *"walk me through what happens when a us
 | **REST Flow Ontology** | Per-endpoint call graph: Controller → Service → Repository → external calls |
 | **Hybrid Retrieval** | Solr BM25 + dense vector kNN fused with Reciprocal Rank Fusion (RRF) |
 | **Flow-Aware Search** | Intent routing + flow-doc seeding for vague "how does X work" questions |
-| **10 MCP Tools** | Typed DTOs — `rag_search`, `flow_of`, `find_rest_endpoints`, and more |
+| **13 MCP Tools** | Typed DTOs — `rag_search`, `correct_answer`, `flow_of`, `find_rest_endpoints`, and more |
 | **Offline Embeddings** | `BAAI/bge-small-en-v1.5` (384-dim) via sentence-transformers — no paid API |
 | **Optional LLM** | OpenAI-compatible endpoint for narrative summaries (Ollama, Azure, vLLM, etc.) |
 | **Incremental Indexing** | Commit SHA tracking — re-runs only re-index changed files |
@@ -145,7 +145,7 @@ flowchart TB
                            │  HTTP (streamable-http) or stdio
 ┌──────────────────────────▼──────────────────────────────────────────┐
 │                  MCP Server (ontology-rag serve)                  │
-│                    10 tools · FastMCP + Python                      │
+│                    13 tools · FastMCP + Python                      │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
 │  │  Retriever   │  │  Intent      │  │  LLM Client (optional)   │  │
 │  │  BM25+kNN    │  │  Classifier  │  │  OpenAI-compatible       │  │
@@ -462,6 +462,7 @@ repos.yml / CLI --repos
 | `flow` | Ordered request flow for an endpoint + Mermaid sequence diagram |
 | `config` | `application.yml` / `application.properties` |
 | `document` | README, markdown, OpenAPI/Swagger specs |
+| `correction` | LLM-verified user correction (runtime re-embed; survives ingest) |
 
 ### REST Flow Ontology
 
@@ -679,7 +680,7 @@ All tools return typed, clean DTOs — not raw Solr fragments. Every result incl
 | `k` | `int` | No | `10` | Number of results to return. |
 | `mode` | `str` | No | `"hybrid"` | `"hybrid"` (BM25 + kNN), `"keyword"` (BM25 only), or `"semantic"` (kNN only). |
 
-**Returns:** `query`, `intent`, `total`, `hits[]` (with citations), `context_block`, `answer` (LLM synthesis if enabled, else context).
+**Returns:** `query`, `intent`, `total`, `hits[]` (with citations), `context_block`, `answer` (LLM synthesis if enabled, else context). Verified `correction` hits are ranked first when they match the question.
 
 **Examples:**
 
@@ -688,6 +689,54 @@ All tools return typed, clean DTOs — not raw Solr fragments. Every result incl
 "How is authentication configured?"
 "walk me through what happens when a user places an order"
 ```
+
+---
+
+### 🔧 `correct_answer`
+
+**When `rag_search` answers incorrectly, submit the right answer. An LLM must verify the correction before it is re-embedded into Solr.**
+
+Requires `LLM_ENABLED=true`. Rejected corrections are not stored.
+
+| Parameter | Type | Required | Default | Description |
+|:---|:---:|:---:|:---:|:---|
+| `question` | `str` | Yes | — | The original user question. |
+| `correct_answer` | `str` | Yes | — | The corrected answer to store. |
+| `previous_answer` | `str` | No | `""` | The wrong answer that was given (helps the verifier). |
+| `source_hit_id` | `str` | No | `""` | Optional Solr hit `id` from `rag_search` that was misleading. |
+
+**Returns:** `stored`, `verified`, `id`, `reason`, `canonical_answer`.
+
+**Examples:**
+
+```
+correct_answer(
+  question="What happens when a user creates an order?",
+  previous_answer="It only hits the repository.",
+  correct_answer="POST /api/orders goes OrderController → OrderService → PaymentClient then OrderRepository.save.",
+  source_hit_id="flow-OrderController-createOrder"
+)
+```
+
+After a successful store, ask the same question again with `rag_search` — the correction is injected and re-used.
+
+---
+
+### 🔧 `list_corrections`
+
+**List verified user corrections currently in the serving index.**
+
+**Returns:** List of `{id, question, canonical_answer, source_hit_id}`.
+
+---
+
+### 🔧 `delete_correction`
+
+**Remove a stored correction.**
+
+| Parameter | Type | Required | Default | Description |
+|:---|:---:|:---:|:---:|:---|
+| `correction_id` | `str` | Yes | — | Id returned by `correct_answer` (`correction-...`). |
 
 ---
 
@@ -935,10 +984,11 @@ ontology-rag-mcp/
 │   ├── config.py               # Pydantic settings from env vars
 │   ├── models.py               # Shared DTOs (SearchHit, FlowResult, etc.)
 │   ├── embeddings.py           # Local sentence-transformers embedder
+│   ├── corrections.py          # LLM-verify + runtime re-embed of user fixes
 │   ├── intent.py               # Offline regex intent classifier
 │   ├── retrieval.py            # Hybrid BM25 + kNN + RRF + flow-aware fusion
 │   ├── llm.py                  # Optional OpenAI-compatible LLM client
-│   ├── mcp_server.py           # FastMCP server + 10 tools
+│   ├── mcp_server.py           # FastMCP server + 13 tools
 │   ├── cli.py                  # ontology-rag CLI (ingest / serve / ask)
 │   └── solr/
 │       ├── client.py           # Solr 9 REST client

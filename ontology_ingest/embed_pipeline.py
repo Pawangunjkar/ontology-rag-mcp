@@ -27,9 +27,19 @@ class EmbedPipeline:
         serving = self.settings.serving_collection
 
         docs = self.solr.copy_raw_to_serving(doc_ids)
+        corrections: list[dict] = []
+        try:
+            from ontology_core.corrections import CorrectionStore
+
+            corrections = CorrectionStore(self.settings, self.solr, self.embedder).snapshot()
+        except Exception as exc:
+            logger.warning("Could not snapshot corrections before embed: %s", exc)
+
         if not docs:
             logger.info("No docs to embed")
-            return {"embedded": 0}
+            if corrections:
+                self.solr.index_docs(serving, corrections)
+            return {"embedded": 0, "corrections_restored": len(corrections)}
 
         logger.info("Embedding %d documents", len(docs))
         texts = [d.get("text", d.get("summary", "")) for d in docs]
@@ -47,11 +57,15 @@ class EmbedPipeline:
             self.solr.index_docs(serving, serving_docs[i : i + batch_size], commit=False)
         self.solr.commit(serving)
 
+        if corrections:
+            self.solr.index_docs(serving, corrections, commit=True)
+            logger.info("Restored %d user corrections after embed", len(corrections))
+
         # Optional LLM summaries
         if self.settings.llm_enabled:
             self._generate_summaries(serving_docs)
 
-        return {"embedded": len(serving_docs)}
+        return {"embedded": len(serving_docs), "corrections_restored": len(corrections)}
 
     def _generate_summaries(self, docs: list[dict]) -> None:
         from ontology_core.llm import LLMClient

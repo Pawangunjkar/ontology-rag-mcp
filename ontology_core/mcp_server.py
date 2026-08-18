@@ -8,6 +8,7 @@ import logging
 from mcp.server.fastmcp import FastMCP
 
 from ontology_core.config import get_settings
+from ontology_core.corrections import CorrectionStore
 from ontology_core.llm import LLMClient
 from ontology_core.models import EndpointInfo, FlowResult, FlowStep, IndexStats, SearchResult
 from ontology_core.retrieval import Retriever
@@ -21,6 +22,7 @@ def create_mcp_server() -> FastMCP:
     mcp = FastMCP("ontology-rag")
     retriever = Retriever(settings)
     llm = LLMClient(settings)
+    corrections = CorrectionStore(settings, retriever.solr, retriever.embedder, llm)
 
     @mcp.tool()
     def rag_search(query: str, k: int = 10, mode: str = "hybrid") -> dict:
@@ -128,6 +130,36 @@ def create_mcp_server() -> FastMCP:
     def stats() -> dict:
         """Index statistics."""
         return IndexStats(**retriever.stats()).model_dump()
+
+    @mcp.tool()
+    def correct_answer(
+        question: str,
+        correct_answer: str,
+        previous_answer: str = "",
+        source_hit_id: str = "",
+    ) -> dict:
+        """Verify a user correction with the LLM, then re-embed it into Solr.
+
+        Use this when rag_search answered incorrectly. The LLM must accept the
+        correction before it is stored. On later questions, verified corrections
+        are ranked above ordinary code chunks.
+        """
+        return corrections.apply(
+            question=question,
+            correct_answer=correct_answer,
+            previous_answer=previous_answer,
+            source_hit_id=source_hit_id,
+        )
+
+    @mcp.tool()
+    def list_corrections() -> list[dict]:
+        """List verified user corrections stored in the serving index."""
+        return corrections.list_all()
+
+    @mcp.tool()
+    def delete_correction(correction_id: str) -> dict:
+        """Remove a stored correction by id (correction-...)."""
+        return corrections.delete(correction_id)
 
     return mcp
 
