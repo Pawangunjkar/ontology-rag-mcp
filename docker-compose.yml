@@ -31,7 +31,7 @@ services:
       solr:
         condition: service_healthy
     ports:
-      - "${MCP_PORT:-8765}:8765"
+      - "127.0.0.1:${MCP_PORT:-8765}:8765"
     env_file:
       - .env
     environment:

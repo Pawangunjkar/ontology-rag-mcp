@@ -631,7 +631,7 @@ All configuration is via environment variables. Copy `.env.example` to `.env` an
 
 | Variable | Required | Default | Description |
 |:---|:---:|:---:|:---|
-| `MCP_HOST` | No | `0.0.0.0` | Bind address for HTTP transport. |
+| `MCP_HOST` | No | `127.0.0.1` | Bind address for HTTP transport. There is no login, so only use another address on a trusted network. `docker-compose.yml` sets `0.0.0.0` inside the container. |
 | `MCP_PORT` | No | `8765` | Port for streamable HTTP transport. |
 | `MCP_TRANSPORT` | No | `streamable-http` | `streamable-http` or `stdio`. |
 

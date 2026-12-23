@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
 
     # MCP
-    mcp_host: str = "0.0.0.0"
+    mcp_host: str = "127.0.0.1"
     mcp_port: int = 8765
     mcp_transport: Literal["streamable-http", "stdio"] = "streamable-http"
 
