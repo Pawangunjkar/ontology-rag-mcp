@@ -7,6 +7,8 @@
 [![MCP Protocol](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**Need a server like this for your own system?** I build custom MCP servers at a fixed price: [see what I offer](https://payhip.com/pgdevtools/custom-mcp-servers).
+
 ---
 
 ## 📋 Table of Contents
